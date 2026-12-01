@@ -16,6 +16,10 @@ async function main(){
   await page.goto(base,{waitUntil:'load'});
   await page.waitForFunction(()=>window.PaintDebug?.state?.base?.width===1280);
   assert.equal(await page.evaluate(()=>window.PaintDebug.tabs.length),1,'A blank canvas should boot');
+  assert.equal(await page.locator('#panelTools').isVisible(),false,'New mobile sessions start with an unobstructed canvas');
+  await page.locator('#activeToolTrigger').click();
+  await page.locator('.toolbutton[data-tool="pen"]').click();
+  assert.equal(await page.locator('#panelTools').isVisible(),false,'Choosing a tool returns to the canvas');
   // A saved off-screen palette must recover on opening and after rotation.
   const panelPage=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
   try{

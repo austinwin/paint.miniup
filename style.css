@@ -493,3 +493,20 @@ body.is-middle-panning,body.is-middle-panning *{cursor:grabbing!important;user-s
  .work-area .float-head{height:44px;min-height:44px}
  .work-area .float-close{height:40px;width:44px;flex:none;font-size:20px}
 }
+
+/* Phone-first editing: unobstructed canvas and larger touch targets. */
+@media(max-width:620px){
+ .app{min-height:0;grid-template-rows:44px 44px 48px minmax(0,1fr) 27px}
+ .titlebar{height:44px}
+ .titlebar .menu{height:40px;flex-shrink:0}
+ .document-tab{height:39px}
+ .document-tab-close{width:40px;height:38px;margin-right:1px}
+ .document-new-tab{min-width:44px;height:40px}
+ #activeToolTrigger{position:sticky;left:0;z-index:2;min-height:42px;background:#f8f9fc;box-shadow:2px 0 5px #344b641c;flex-shrink:0}
+ .optbar{min-width:0;overscroll-behavior-x:contain}
+ .optbar .selectfield,.optbar .smallnum,.optbar .topcolor,.optbar .smallaction,.optbar .selection-actions button{min-height:40px}
+ #panelTools .toolbutton{height:44px;min-height:44px}
+ #panelTools{width:min(300px,calc(100vw - 16px));max-width:calc(100vw - 16px)}
+ .menupopup button{min-height:44px}
+ .statusbar{overflow:hidden;white-space:nowrap;gap:6px;padding:0 7px}
+}
