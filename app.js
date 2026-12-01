@@ -441,11 +441,11 @@ function connectLayerControls(){
 }
 
 function snapshot(){if(!st.base)return;ensureLayers();syncConnections();st.revision=(st.revision||0)+1;st.history=st.history.slice(0,st.historyIdx+1);st.history.push({base:st.base,objects:copyObj(st.objects),layers:copyObj(st.layers),activeLayerId:st.activeLayerId,name:st.name});if(st.history.length>50)st.history.shift();st.historyIdx=st.history.length-1;setHistoryButtons();refreshHistoryPanel();st.dirty=true;refreshDirtyStatus();renderLayersPanel()}
-function restore(index){if(index<0||index>=st.history.length)return;finishText(true);st.historyIdx=index;let s=st.history[index];st.base=s.base;st.objects=copyObj(s.objects);st.layers=copyObj(s.layers||defaultLayers());st.activeLayerId=s.activeLayerId||'sketch';st.soloLayerId=null;ensureLayers();st.name=s.name;st.selected=-1;st.multiSelection=[];st.guides=[];st.crop=null;st.draft=null;st.dragging=false;st.wand=null;st.transform=null;st.marquee=null;st.polygonDraft=null;st.revision=(st.revision||0)+1;st.dirty=true;sizeCanvas();updateUI();paint();setHistoryButtons();updateContextOptions();renderLayersPanel();refreshHistoryPanel();refreshDirtyStatus()}
+function restore(index){if(index<0||index>=st.history.length)return;finishText(true);st.historyIdx=index;let s=st.history[index];st.base=s.base;st.objects=copyObj(s.objects);st.layers=copyObj(s.layers||defaultLayers());st.activeLayerId=s.activeLayerId||'sketch';st.soloLayerId=null;ensureLayers();st.name=s.name;st.selected=-1;st.multiSelection=[];st.guides=[];st.crop=null;st.draft=null;st.dragging=false;st.wand=null;st.transform=null;st.marquee=null;st.polygonDraft=null;st.revision=(st.revision||0)+1;sizeCanvas();updateUI();paint();setHistoryButtons();updateContextOptions();renderLayersPanel();renderTabs()}
 function setHistoryButtons(){$('#undoBtn').disabled=st.historyIdx<=0;$('#redoBtn').disabled=st.historyIdx>=st.history.length-1}
 function toast(msg){clearTimeout(toastTimer);el.toast.textContent=msg;el.toast.classList.add('show');toastTimer=setTimeout(()=>el.toast.classList.remove('show'),2900)}
 function updateUI(){const loaded=!!st.base;el.empty.style.display=loaded?'none':'flex';el.stage.style.display=loaded?'block':'none';$('#docTitle').textContent=loaded?st.name:'Untitled canvas';document.title=loaded?st.name+' — Paint':'Paint — Image editor';$('#statusDimensions').textContent=loaded?`${st.base.width} × ${st.base.height} px`:'No image loaded';$('#statusTool').textContent=loaded?`${names[st.tool]} tool`:'Ready';$('#statusObjects').textContent=`${st.objects.filter(o=>!['erase-region','eraser-stroke','fill-region'].includes(o.type)).length} annotations`;$('#statusZoom').textContent=`${Math.round(st.zoom*100)}%`;$('#toolZoomValue').textContent=`${Math.round(st.zoom*100)}%`;$('#cropbar').style.display=st.crop?'flex':'none';if(st.crop)$('#cropReadout').textContent=`${Math.round(Math.abs(st.crop.x2-st.crop.x1))} × ${Math.round(Math.abs(st.crop.y2-st.crop.y1))} px`}
-function sizeCanvas(){if(!st.base)return;if(el.canvas.width!==st.base.width)el.canvas.width=st.base.width;if(el.canvas.height!==st.base.height)el.canvas.height=st.base.height;el.canvas.style.width=Math.round(st.base.width*st.zoom)+'px';el.canvas.style.height=Math.round(st.base.height*st.zoom)+'px';el.stage.style.width=Math.round(st.base.width*st.zoom)+'px';el.stage.style.height=Math.round(st.base.height*st.zoom)+'px';syncTextEditorLayout()}
+function sizeCanvas(){if(!st.base)return;el.canvas.width=st.base.width;el.canvas.height=st.base.height;el.canvas.style.width=Math.round(st.base.width*st.zoom)+'px';el.canvas.style.height=Math.round(st.base.height*st.zoom)+'px';el.stage.style.width=Math.round(st.base.width*st.zoom)+'px';el.stage.style.height=Math.round(st.base.height*st.zoom)+'px';syncTextEditorLayout()}
 function fitZoom(){
  if(!st.base)return;
  // Floating panels overlay the image; don't reserve their width twice.
@@ -2007,7 +2007,7 @@ $('#duplicateObject').onclick=duplicateObjects;$('#groupObjectsBtn').onclick=gro
 // UI bindings
 $('#palette').innerHTML=colors.map(c=>`<button class="swatch ${c===st.color?'selected':''}" data-color="${c}" style="background:${c}" title="${c}" aria-label="Select ${c}"></button>`).join('');
 $('#palette').addEventListener('click',e=>{let b=e.target.closest('.swatch');if(b)setColor(b.dataset.color)});
-$('.toolbutton').forEach(b=>b.addEventListener('click',()=>{setTool(b.dataset.tool);if(window.innerWidth<=620&&b.dataset.tool!=='icon'){const panel=$('#panelTools');panel.classList.add('hidden');rememberLayout()}}));
+$$('.toolbutton').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
 $('#openBtn').onclick=$('#emptyOpen').onclick=()=>el.file.click();$('#newBtn').onclick=$('#emptyBlank').onclick=()=>createBlank();
 async function openImageFiles(files){
  for(const file of files)if(file.type.startsWith('image/'))await readBlob(file,file.name);
@@ -2111,34 +2111,26 @@ updateUI();setHistoryButtons();
 const panelIds=['panelTools','panelColors','panelLibrary','panelHistory','panelLayers'];
 let highestZ=25;
 function raisePanel(panel){panel.style.zIndex=String(++highestZ)}
-function clampPanel(panel,left,top){
- const area=$('#workArea');
- // Keep the whole palette inside the clipped work area, including its close button.
- // If a palette is taller than the available space, pin it to the top.
- const maxLeft=Math.max(0,area.clientWidth-panel.offsetWidth);
- const maxTop=Math.max(0,area.clientHeight-panel.offsetHeight);
- return {left:Math.max(0,Math.min(maxLeft,left)),top:Math.max(0,Math.min(maxTop,top))};
-}
-function keepPanelInView(panel){
- const area=$('#workArea'),rect=panel.getBoundingClientRect(),bounds=area.getBoundingClientRect();
- const v=clampPanel(panel,rect.left-bounds.left,rect.top-bounds.top);
- panel.style.left=v.left+'px';panel.style.top=v.top+'px';
- panel.style.right='auto';panel.style.bottom='auto';
-}
+function clampPanel(panel,left,top){const area=$('#workArea');const maxLeft=Math.max(0,area.clientWidth-65),maxTop=Math.max(0,area.clientHeight-30);return {left:Math.max(0,Math.min(maxLeft,left)),top:Math.max(0,Math.min(maxTop,top))}}
 function rememberLayout(){try{let data={};panelIds.forEach(id=>{let p=$('#'+id);data[id]={left:p.style.left,top:p.style.top,width:p.style.width,height:p.style.height,hidden:p.classList.contains('hidden')}});localStorage.setItem('paint-layout-v1',JSON.stringify(data))}catch(e){}}
-function applyPositions(){panelIds.forEach(id=>{const p=$('#'+id);if(!p.classList.contains('hidden'))keepPanelInView(p)})}
-window.addEventListener('resize',()=>requestAnimationFrame(applyPositions));
+function applyPositions(){const area=$('#workArea');panelIds.forEach(id=>{let p=$('#'+id);if(p.classList.contains('hidden'))return;let rect=p.getBoundingClientRect(),a=area.getBoundingClientRect();let v=clampPanel(p,rect.left-a.left,rect.top-a.top);p.style.left=v.left+'px';p.style.top=v.top+'px';p.style.right='auto';p.style.bottom='auto'})}
 function loadPanelPositions(){let layouts;try{layouts=JSON.parse(localStorage.getItem('paint-layout-v1')||'null')}catch(e){};if(layouts){panelIds.forEach(id=>{let p=$('#'+id),s=layouts[id];if(!s)return;['left','top','width','height'].forEach(key=>{if(s[key])p.style[key]=s[key]});if(s.hidden)p.classList.add('hidden');p.style.right='auto';p.style.bottom='auto'})}else{applyPositions()}requestAnimationFrame(()=>{if(layouts)applyPositions()})}
 function resetLayout(){try{localStorage.removeItem('paint-layout-v1')}catch(e){};panelIds.forEach(id=>{let p=$('#'+id);p.removeAttribute('style');if(id==='panelLayers')p.classList.add('hidden');else p.classList.remove('hidden')});requestAnimationFrame(()=>{applyPositions();rememberLayout();toast('Floating windows restored.')})}
 panelIds.forEach(id=>{const p=$('#'+id),head=p.querySelector('.float-head');p.addEventListener('pointerdown',()=>raisePanel(p));head.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();raisePanel(p);let r=p.getBoundingClientRect(),a=$('#workArea').getBoundingClientRect();let start={x:e.clientX,y:e.clientY,left:r.left-a.left,top:r.top-a.top};p.style.left=start.left+'px';p.style.top=start.top+'px';p.style.right='auto';p.style.bottom='auto';head.setPointerCapture(e.pointerId);
 const move=ev=>{let v=clampPanel(p,start.left+ev.clientX-start.x,start.top+ev.clientY-start.y);p.style.left=v.left+'px';p.style.top=v.top+'px'};
 const done=()=>{head.removeEventListener('pointermove',move);head.removeEventListener('pointerup',done);head.removeEventListener('pointercancel',done);rememberLayout()};head.addEventListener('pointermove',move);head.addEventListener('pointerup',done);head.addEventListener('pointercancel',done)})});
 $$('[data-hide-panel]').forEach(b=>b.addEventListener('click',()=>{const p=$('#'+b.dataset.hidePanel);p.classList.add('hidden');rememberLayout()}));
-function togglePanel(id){const p=$('#'+id);if(!p)return;p.classList.toggle('hidden');if(!p.classList.contains('hidden'))keepPanelInView(p);raisePanel(p);rememberLayout()}
+function togglePanel(id){const p=$('#'+id);if(!p)return;p.classList.toggle('hidden');raisePanel(p);rememberLayout()}
 function openToolsFromToolbar(){
  const p=$('#panelTools');if(!p)return;
  p.classList.remove('hidden');
- keepPanelInView(p);
+ const area=$('#workArea');
+ if(area){
+  const bounds=area.getBoundingClientRect(),rect=p.getBoundingClientRect();
+  if(rect.right<bounds.left+80||rect.left>bounds.right-80||rect.bottom<bounds.top+45||rect.top>bounds.bottom-45){
+   p.style.left='12px';p.style.top='12px';p.style.right='auto';p.style.bottom='auto';
+  }
+ }
  raisePanel(p);rememberLayout();
 }
 const activeToolTrigger=$('#activeToolTrigger');
@@ -2663,6 +2655,6 @@ window.addEventListener('resize',()=>{requestAnimationFrame(()=>applyPositions()
 // Keep project status and sidebar history synchronized with snapshot events.
 syncColorWheel(st.color);refreshHistoryPanel();refreshDirtyStatus();
 
-updateUI();setHistoryButtons();blank();setTool("pen");st.dirty=false;refreshDirtyStatus();if(window.innerWidth<=620){let existingLayout=false;try{existingLayout=!!localStorage.getItem('paint-layout-v1')}catch(e){}if(!existingLayout)['panelTools','panelColors','panelLibrary','panelHistory'].forEach(id=>$('#'+id).classList.add('hidden'))}loadPanelPositions();renderLibrary();
+updateUI();setHistoryButtons();blank();setTool("pen");st.dirty=false;refreshDirtyStatus();if(window.innerWidth<=620){let existingLayout=false;try{existingLayout=!!localStorage.getItem('paint-layout-v1')}catch(e){}if(!existingLayout)['panelColors','panelLibrary','panelHistory'].forEach(id=>$('#'+id).classList.add('hidden'))}loadPanelPositions();renderLibrary();
 window.PaintDebug={state:st,changeCanvasGeometry,expandCanvasToObjects,transformGeometry,attachSelection,detachSelection,screenshotPiece,syncConnections,indexObjectIds,createIdeaVersion,renameIdeaVersion,relatedVersions,versionComparisonCanvas,exportIdeaVersions,compareIdeaVersions,selectionToNewLayer,layerToEdge,lockOtherLayers,unlockDrawingLayers,showAllLayers,removeEmptyLayers,prepareAnnotationLayers,alignSelection,distributeSelection,toggleSketchGrid,exportSelectionPNG,annotationsCanvas,exportTransparentAnnotations,ensureLayers,renderLayersPanel,orderedObjectEntries,addLayer,activateLayer,setLayerValue,reorderLayer,duplicateLayer,deleteLayer,clearLayer,moveSelectionToLayer,selectLayerObjects,soloLayer,mergeLayerDown,selectObjects,selectedIndexes,duplicateObjects,groupObjects,ungroupObjects,recognizeSketch,get tabs(){return openTabs},get activeTabId(){return activeTabId},activateTab,closeTab,createBlank,blank,save:saveProject,setTool,canvas:el.canvas,composite,openProject,deleteProject,renderLibrary,liftMarquee,insideMarquee,deleteSelection,deselect,wandSelection,zoomAt,pointerDown,pointerMove,pointerUp,fillBucket,sampleColor,transformImage,flattenImage,finishPolygon,showSizeDialog};
 })();

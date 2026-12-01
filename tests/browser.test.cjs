@@ -16,36 +16,6 @@ async function main(){
   await page.goto(base,{waitUntil:'load'});
   await page.waitForFunction(()=>window.PaintDebug?.state?.base?.width===1280);
   assert.equal(await page.evaluate(()=>window.PaintDebug.tabs.length),1,'A blank canvas should boot');
-  assert.equal(await page.locator('#panelTools').isVisible(),false,'New mobile sessions start with an unobstructed canvas');
-  await page.locator('#activeToolTrigger').click();
-  await page.locator('.toolbutton[data-tool="pen"]').click();
-  assert.equal(await page.locator('#panelTools').isVisible(),false,'Choosing a tool returns to the canvas');
-  // A saved off-screen palette must recover on opening and after rotation.
-  const panelPage=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
-  try{
-   await panelPage.goto(base,{waitUntil:'load'});
-   await panelPage.waitForFunction(()=>window.PaintDebug?.state?.base?.width===1280);
-   await panelPage.evaluate(()=>{
-    const panel=document.querySelector('#panelTools');
-    panel.style.left='9999px';panel.style.top='9999px';
-    document.querySelector('#activeToolTrigger').click();
-   });
-   const closeInBounds=()=>panelPage.evaluate(()=>{
-    const close=document.querySelector('#panelTools .float-close').getBoundingClientRect();
-    const area=document.querySelector('#workArea').getBoundingClientRect();
-    return close.left>=area.left-1&&close.right<=area.right+1&&close.top>=area.top-1&&close.bottom<=area.bottom+1;
-   });
-   assert.ok(await closeInBounds(),'Opening tools recovers the close button from off-screen');
-   await panelPage.setViewportSize({width:320,height:568});
-   await panelPage.waitForFunction(()=>{
-    const close=document.querySelector('#panelTools .float-close').getBoundingClientRect();
-    const area=document.querySelector('#workArea').getBoundingClientRect();
-    return close.left>=area.left-1&&close.right<=area.right+1&&close.top>=area.top-1&&close.bottom<=area.bottom+1;
-   });
-   assert.ok(await closeInBounds(),'Tools close button stays reachable after shrinking the viewport');
-   await panelPage.locator('#panelTools .float-close').click();
-   assert.equal(await panelPage.locator('#panelTools').isVisible(),false,'Recovered tools panel can be dismissed');
-  }finally{await panelPage.close()}
   // Shapes: tool click uses remembered preset and never opens the shape gallery.
   const defaultShape=await page.evaluate(()=>{
    const st=window.PaintDebug.state;

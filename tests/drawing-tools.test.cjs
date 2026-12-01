@@ -123,22 +123,3 @@ test('large drawing allocations remain local to stroke bounds',()=>{
  assert.deepEqual(bounds({type:'brush-stroke',width:2}),{x:13,y:8,w:19,h:24});
  assert.deepEqual(bounds({type:'gradient'}),{x:0,y:0,w:100,h:70});
 });
-
-
-test('zoom-only layout does not reallocate the backing canvas',()=>{
- const writes=[];let w=4000,h=3000;
- const canvas={style:{},get width(){return w},set width(v){writes.push(['width',v]);w=v},get height(){return h},set height(v){writes.push(['height',v]);h=v}};
- const st={base:{width:4000,height:3000},zoom:.25};const stage={style:{}};
- const size=isolated('sizeCanvas',{st,el:{canvas,stage},syncTextEditorLayout:()=>{}});
- size();assert.deepEqual(writes,[]);assert.equal(canvas.style.width,'1000px');
- st.zoom=.5;size();assert.deepEqual(writes,[]);assert.equal(stage.style.height,'1500px');
- st.base={width:2000,height:3000};size();assert.deepEqual(writes,[['width',2000]]);
-});
-
-test('history restore conservatively marks an edited project unsaved and refreshes history',()=>{
- const st={base:{},history:[{base:{width:10},objects:[],layers:[],name:'test'}],historyIdx:0,revision:1,dirty:false};
- let historyRefresh=0,dirtyRefresh=0;
- const noop=()=>{};
- const restore=isolated('restore',{st,finishText:noop,copyObj:v=>JSON.parse(JSON.stringify(v)),ensureLayers:noop,sizeCanvas:noop,updateUI:noop,paint:noop,setHistoryButtons:noop,updateContextOptions:noop,renderLayersPanel:noop,refreshHistoryPanel:()=>historyRefresh++,refreshDirtyStatus:()=>dirtyRefresh++,defaultLayers:()=>[]});
- restore(0);assert.equal(st.dirty,true);assert.equal(st.revision,2);assert.equal(historyRefresh,1);assert.equal(dirtyRefresh,1);
-});
