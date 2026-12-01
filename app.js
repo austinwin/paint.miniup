@@ -2111,26 +2111,34 @@ updateUI();setHistoryButtons();
 const panelIds=['panelTools','panelColors','panelLibrary','panelHistory','panelLayers'];
 let highestZ=25;
 function raisePanel(panel){panel.style.zIndex=String(++highestZ)}
-function clampPanel(panel,left,top){const area=$('#workArea');const maxLeft=Math.max(0,area.clientWidth-65),maxTop=Math.max(0,area.clientHeight-30);return {left:Math.max(0,Math.min(maxLeft,left)),top:Math.max(0,Math.min(maxTop,top))}}
+function clampPanel(panel,left,top){
+ const area=$('#workArea');
+ // Keep the whole palette inside the clipped work area, including its close button.
+ // If a palette is taller than the available space, pin it to the top.
+ const maxLeft=Math.max(0,area.clientWidth-panel.offsetWidth);
+ const maxTop=Math.max(0,area.clientHeight-panel.offsetHeight);
+ return {left:Math.max(0,Math.min(maxLeft,left)),top:Math.max(0,Math.min(maxTop,top))};
+}
+function keepPanelInView(panel){
+ const area=$('#workArea'),rect=panel.getBoundingClientRect(),bounds=area.getBoundingClientRect();
+ const v=clampPanel(panel,rect.left-bounds.left,rect.top-bounds.top);
+ panel.style.left=v.left+'px';panel.style.top=v.top+'px';
+ panel.style.right='auto';panel.style.bottom='auto';
+}
 function rememberLayout(){try{let data={};panelIds.forEach(id=>{let p=$('#'+id);data[id]={left:p.style.left,top:p.style.top,width:p.style.width,height:p.style.height,hidden:p.classList.contains('hidden')}});localStorage.setItem('paint-layout-v1',JSON.stringify(data))}catch(e){}}
-function applyPositions(){const area=$('#workArea');panelIds.forEach(id=>{let p=$('#'+id);if(p.classList.contains('hidden'))return;let rect=p.getBoundingClientRect(),a=area.getBoundingClientRect();let v=clampPanel(p,rect.left-a.left,rect.top-a.top);p.style.left=v.left+'px';p.style.top=v.top+'px';p.style.right='auto';p.style.bottom='auto'})}
+function applyPositions(){panelIds.forEach(id=>{const p=$('#'+id);if(!p.classList.contains('hidden'))keepPanelInView(p)})}
+window.addEventListener('resize',()=>requestAnimationFrame(applyPositions));
 function loadPanelPositions(){let layouts;try{layouts=JSON.parse(localStorage.getItem('paint-layout-v1')||'null')}catch(e){};if(layouts){panelIds.forEach(id=>{let p=$('#'+id),s=layouts[id];if(!s)return;['left','top','width','height'].forEach(key=>{if(s[key])p.style[key]=s[key]});if(s.hidden)p.classList.add('hidden');p.style.right='auto';p.style.bottom='auto'})}else{applyPositions()}requestAnimationFrame(()=>{if(layouts)applyPositions()})}
 function resetLayout(){try{localStorage.removeItem('paint-layout-v1')}catch(e){};panelIds.forEach(id=>{let p=$('#'+id);p.removeAttribute('style');if(id==='panelLayers')p.classList.add('hidden');else p.classList.remove('hidden')});requestAnimationFrame(()=>{applyPositions();rememberLayout();toast('Floating windows restored.')})}
 panelIds.forEach(id=>{const p=$('#'+id),head=p.querySelector('.float-head');p.addEventListener('pointerdown',()=>raisePanel(p));head.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();raisePanel(p);let r=p.getBoundingClientRect(),a=$('#workArea').getBoundingClientRect();let start={x:e.clientX,y:e.clientY,left:r.left-a.left,top:r.top-a.top};p.style.left=start.left+'px';p.style.top=start.top+'px';p.style.right='auto';p.style.bottom='auto';head.setPointerCapture(e.pointerId);
 const move=ev=>{let v=clampPanel(p,start.left+ev.clientX-start.x,start.top+ev.clientY-start.y);p.style.left=v.left+'px';p.style.top=v.top+'px'};
 const done=()=>{head.removeEventListener('pointermove',move);head.removeEventListener('pointerup',done);head.removeEventListener('pointercancel',done);rememberLayout()};head.addEventListener('pointermove',move);head.addEventListener('pointerup',done);head.addEventListener('pointercancel',done)})});
 $$('[data-hide-panel]').forEach(b=>b.addEventListener('click',()=>{const p=$('#'+b.dataset.hidePanel);p.classList.add('hidden');rememberLayout()}));
-function togglePanel(id){const p=$('#'+id);if(!p)return;p.classList.toggle('hidden');raisePanel(p);rememberLayout()}
+function togglePanel(id){const p=$('#'+id);if(!p)return;p.classList.toggle('hidden');if(!p.classList.contains('hidden'))keepPanelInView(p);raisePanel(p);rememberLayout()}
 function openToolsFromToolbar(){
  const p=$('#panelTools');if(!p)return;
  p.classList.remove('hidden');
- const area=$('#workArea');
- if(area){
-  const bounds=area.getBoundingClientRect(),rect=p.getBoundingClientRect();
-  if(rect.right<bounds.left+80||rect.left>bounds.right-80||rect.bottom<bounds.top+45||rect.top>bounds.bottom-45){
-   p.style.left='12px';p.style.top='12px';p.style.right='auto';p.style.bottom='auto';
-  }
- }
+ keepPanelInView(p);
  raisePanel(p);rememberLayout();
 }
 const activeToolTrigger=$('#activeToolTrigger');

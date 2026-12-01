@@ -486,3 +486,10 @@ body.is-middle-panning,body.is-middle-panning *{cursor:grabbing!important;user-s
 .versions-dialog .dialog-actions button{cursor:pointer}
 .menupopup[data-name="Extras"]{max-height:min(620px,calc(100vh - 24px))}
 @media(max-width:600px){.versions-dialog{padding:12px}.version-list{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+
+/* Floating palettes must fit the work area even in short mobile viewports. */
+.work-area .float{max-height:100%}
+@media(max-width:700px){
+ .work-area .float-head{height:44px;min-height:44px}
+ .work-area .float-close{height:40px;width:44px;flex:none;font-size:20px}
+}
